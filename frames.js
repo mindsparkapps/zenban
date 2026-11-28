@@ -204,8 +204,15 @@ function updateFrameContentVisibility() {
   frames.forEach(g => {
     const e = getFrameEl(g.id);
     if (!e || !e.classList.contains('frame-collapsed')) { if (e) e.classList.remove('frame-covered'); return; }
-    const cx = g.x + 20, cy = g.y + 10;
-    e.classList.toggle('frame-covered', open.some(o => o.id !== g.id && cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.h));
+    // Se mide el título tal como se ve en pantalla (con el zoom lejano es grande y sobresale de su frame)
+    const ti = e.querySelector('.frame-title');
+    const tr = ti && ti.getBoundingClientRect();
+    const cx = tr ? tr.left + tr.width / 2 : 0, cy = tr ? tr.top + tr.height / 2 : 0;
+    e.classList.toggle('frame-covered', !!tr && tr.width > 0 && open.some(o => {
+      if (o.id === g.id) return false;
+      const oe = getFrameEl(o.id), or = oe && oe.getBoundingClientRect();
+      return !!or && cx >= or.left && cx <= or.right && cy >= or.top && cy <= or.bottom;
+    }));
   });
   document.querySelectorAll('.frame-hidden').forEach(el => { if (!hiddenEls.has(el)) el.classList.remove('frame-hidden'); });
   hiddenEls.forEach(el => el.classList.add('frame-hidden'));
