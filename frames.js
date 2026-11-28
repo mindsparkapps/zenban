@@ -669,12 +669,21 @@ function objectsInsideFrame(f, strict = false) {
   // Cuando un frame pasa sobre otro, un objeto de la zona compartida es solo del frame más pequeño que lo contiene
   // (el de arriba si miden igual), y del frame mayor únicamente si ese frame lo contiene entero (frames anidados).
   // Así el contenido de un frame no pasa al otro.
-  const ownedBy = (x, y, w, h) => {
+  // La pertenencia queda guardada (project.frameOwner): mientras el frame dueño siga conteniendo el objeto, el objeto es
+  // suyo aunque otro frame pase por encima o se superponga. Solo se reasigna si el objeto sale de su frame.
+  const proj = getActiveProject();
+  const ownerMap = proj.frameOwner || (proj.frameOwner = {});
+  const ownedBy = (key, x, y, w, h) => {
     let owner = null, idx = -1;
-    allFrames.forEach((g, i) => {
-      if (!rectIn(g, x, y, w, h)) return;
-      if (!owner || g.w * g.h < owner.w * owner.h || (g.w * g.h === owner.w * owner.h && i > idx)) { owner = g; idx = i; }
-    });
+    const kept = allFrames.find(g => g.id === ownerMap[key]);
+    if (kept && rectIn(kept, x, y, w, h)) owner = kept;
+    else {
+      allFrames.forEach((g, i) => {
+        if (!rectIn(g, x, y, w, h)) return;
+        if (!owner || g.w * g.h < owner.w * owner.h || (g.w * g.h === owner.w * owner.h && i > idx)) { owner = g; idx = i; }
+      });
+      if (owner) ownerMap[key] = owner.id; else delete ownerMap[key];
+    }
     // strict: solo lo que es de este frame (sin lo de frames anidados); si no, también lo de los anidados (para moverlos juntos)
     return !owner || owner.id === f.id || (!strict && rectIn(f, owner.x, owner.y, owner.w, owner.h));
   };
@@ -686,27 +695,27 @@ function objectsInsideFrame(f, strict = false) {
     if (g.id === f.id || !ge || !ge.classList.contains('frame-collapsed') || rectIn(f, g.x, g.y, g.w, g.h)) return;
     (frameMembersCache.get(g.id) || []).forEach(k => foreign.add(k));
   });
-  const inside = (x, y, w, h) => rectIn(f, x, y, w, h) && ownedBy(x, y, w, h);
+  const inside = (key, x, y, w, h) => rectIn(f, x, y, w, h) && ownedBy(key, x, y, w, h);
   const keys = [];
   getTexts().forEach(t => {
     const el = getTextEl(t.id);
-    if (el && inside(t.x, t.y, el.offsetWidth, el.offsetHeight)) keys.push(`text:${t.id}`);
+    if (el && inside(`text:${t.id}`, t.x, t.y, el.offsetWidth, el.offsetHeight)) keys.push(`text:${t.id}`);
   });
-  getBgImages().forEach(i => { if (inside(i.x, i.y, i.w, i.h)) keys.push(`img:${i.id}`); });
+  getBgImages().forEach(i => { if (inside(`img:${i.id}`, i.x, i.y, i.w, i.h)) keys.push(`img:${i.id}`); });
   getDrawings().forEach(s => {
     if (!s.points.length || !s.points.every(([x, y]) => rectIn(f, x, y, 0, 0))) return;
     const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys);
-    if (ownedBy(x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0)) keys.push(`stroke:${s.id}`);
+    if (ownedBy(`stroke:${s.id}`, x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0)) keys.push(`stroke:${s.id}`);
   });
-  getFrames().forEach(o => { if (o.id !== f.id && inside(o.x, o.y, o.w, o.h)) keys.push(`frame:${o.id}`); });
+  getFrames().forEach(o => { if (o.id !== f.id && rectIn(f, o.x, o.y, o.w, o.h)) keys.push(`frame:${o.id}`); });
   // Tableros: basta con que su centro esté dentro del frame. Exigir el contorno completo dejaba fuera a
   // tableros con columnas largas o un borde que asomaba, y no se movían con el frame.
   boards.forEach(b => {
     const el = getBoardEl(b.id);
     if (!el) return;
     const cx = b.x + el.offsetWidth * boardScale(b) / 2, cy = b.y + el.offsetHeight * boardScale(b) / 2;
-    if (cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h && ownedBy(cx, cy, 0, 0)) keys.push(`board:${b.id}`);
+    if (cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h && ownedBy(`board:${b.id}`, cx, cy, 0, 0)) keys.push(`board:${b.id}`);
   });
   return foreign.size ? keys.filter(k => !foreign.has(k)) : keys;
 }
