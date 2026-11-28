@@ -114,8 +114,8 @@ function layoutFrameTitles() {
     // solo dentro de la capa de frames; si no, se ven gigantes durante el enfoque y de golpe cambian al final
     frameLayer.style.setProperty('--inv-zoom', 1 / zoom);
   }
-  const els = Array.from(host.querySelectorAll(far ? `${FOCUS_HANDLE_SEL}, ${FOCUS_LINK_SEL}` : FOCUS_HANDLE_SEL));
-  host.querySelectorAll(FOCUS_LINK_SEL).forEach(t => { t.style.removeProperty('--lk-dx'); t.style.removeProperty('--lk-dy'); });
+  // Los links a otros proyectos son parte del texto: escalan con el lienzo (su caja y su selección coinciden)
+  const els = Array.from(host.querySelectorAll(FOCUS_HANDLE_SEL));
   els.forEach(t => { t.style.removeProperty('--title-dx'); t.style.removeProperty('--title-dy'); });
   if (els.length < 2) return;
   const gap = 6;

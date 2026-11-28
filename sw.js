@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zenban-v180';
+const CACHE_NAME = 'zenban-v181';
 const STATIC_ASSETS = [
   './index.html',
   './styles.css',
