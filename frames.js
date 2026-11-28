@@ -153,6 +153,7 @@ function updateFrameContentVisibility() {
   const ids = new Set(frames.map(f => f.id));
   frameMembersCache.forEach((_, id) => { if (!ids.has(id)) frameMembersCache.delete(id); });
   const hiddenEls = new Set();
+  const hiddenKeys = new Set();
   const vr = viewportArea.getBoundingClientRect();
   const vArea = Math.max(1, vr.width * vr.height);
   const mode = (getActiveProject() || {}).framesMode || 'auto';
@@ -190,7 +191,13 @@ function updateFrameContentVisibility() {
       return;
     }
     if (!members) { members = frameMemberKeys(f); frameMembersCache.set(f.id, members); }
-    members.forEach(k => { const el = frameContentEl(k); if (el) hiddenEls.add(el); });
+    members.forEach(k => { hiddenKeys.add(k); const el = frameContentEl(k); if (el) hiddenEls.add(el); });
+  });
+  // Las flechas que llegan a un objeto oculto también se ocultan
+  if (hiddenKeys.size) getConnectors().forEach(c => {
+    if (!hiddenKeys.has(endpointKey(c.from)) && !hiddenKeys.has(endpointKey(c.to))) return;
+    const el = connectorLayer.querySelector(`[data-conn-id="${c.id}"]`);
+    if (el) hiddenEls.add(el);
   });
   // Un frame cerrado cuyo título queda bajo un frame abierto: su título se oculta (lo tapa el frame de encima)
   const open = frames.filter(g => { const e = getFrameEl(g.id); return e && !e.classList.contains('frame-collapsed'); });
