@@ -262,14 +262,9 @@ function scheduleFrameTitles() {
   setTimeout(run, 120);
 }
 new MutationObserver((muts) => {
-  // Se redibujó algo: se vuelve a calcular lo de cada frame, salvo lo ya anotado de un frame cerrado (sus objetos
-  // ocultos miden 0 y se confundirían con los de otro frame que pase por encima)
-  if (muts.some(m => m.type === 'childList')) {
-    frameMembersCache.forEach((keys, id) => {
-      const fe = getFrameEl(id);
-      if (!keys.length || !fe || !fe.classList.contains('frame-collapsed')) frameMembersCache.delete(id);
-    });
-  }
+  // Se redibujó algo (al cargar los objetos aparecen de a poco): se vuelve a calcular lo de cada frame. La pertenencia
+  // de cada objeto está guardada (project.frameOwner), así que recalcular no mezcla el contenido de unos con otros.
+  if (muts.some(m => m.type === 'childList')) frameMembersCache.clear();
   if (muts.some(m => m.type === 'childList' || (m.target.classList && (m.target.classList.contains('canvas-frame') || m.target.classList.contains('board-frame'))))) scheduleFrameTitles();
 }).observe(typeof zoomCanvas !== 'undefined' && zoomCanvas ? zoomCanvas : frameLayer, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
 window.addEventListener('resize', scheduleFrameTitles);
