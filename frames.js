@@ -210,8 +210,14 @@ function scheduleFrameTitles() {
   setTimeout(run, 120);
 }
 new MutationObserver((muts) => {
-  // Se redibujó algo: lo que hay dentro de cada frame se vuelve a calcular
-  if (muts.some(m => m.type === 'childList')) frameMembersCache.clear();
+  // Se redibujó algo: se vuelve a calcular lo de cada frame, salvo lo ya anotado de un frame cerrado (sus objetos
+  // ocultos miden 0 y se confundirían con los de otro frame que pase por encima)
+  if (muts.some(m => m.type === 'childList')) {
+    frameMembersCache.forEach((keys, id) => {
+      const fe = getFrameEl(id);
+      if (!keys.length || !fe || !fe.classList.contains('frame-collapsed')) frameMembersCache.delete(id);
+    });
+  }
   if (muts.some(m => m.type === 'childList' || (m.target.classList && (m.target.classList.contains('canvas-frame') || m.target.classList.contains('board-frame'))))) scheduleFrameTitles();
 }).observe(typeof zoomCanvas !== 'undefined' && zoomCanvas ? zoomCanvas : frameLayer, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
 window.addEventListener('resize', scheduleFrameTitles);
@@ -663,6 +669,14 @@ function objectsInsideFrame(f) {
     });
     return !owner || owner.id === f.id || rectIn(f, owner.x, owner.y, owner.w, owner.h);
   };
+  // Lo que está oculto dentro de otro frame cerrado le pertenece a ese frame (se anotó cuando se veía): un frame
+  // que pasa por encima no se lo lleva ni lo deja a la vista. Los frames cerrados dentro de este sí se mueven con él.
+  const foreign = new Set();
+  allFrames.forEach(g => {
+    const ge = getFrameEl(g.id);
+    if (g.id === f.id || !ge || !ge.classList.contains('frame-collapsed') || rectIn(f, g.x, g.y, g.w, g.h)) return;
+    (frameMembersCache.get(g.id) || []).forEach(k => foreign.add(k));
+  });
   const inside = (x, y, w, h) => rectIn(f, x, y, w, h) && ownedBy(x, y, w, h);
   const keys = [];
   getTexts().forEach(t => {
@@ -685,7 +699,7 @@ function objectsInsideFrame(f) {
     const cx = b.x + el.offsetWidth * boardScale(b) / 2, cy = b.y + el.offsetHeight * boardScale(b) / 2;
     if (cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h && ownedBy(cx, cy, 0, 0)) keys.push(`board:${b.id}`);
   });
-  return keys;
+  return foreign.size ? keys.filter(k => !foreign.has(k)) : keys;
 }
 
 // ----- Conector: arrastrar de un objeto a otro (frames, tableros, imágenes, textos y notas) -----
