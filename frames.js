@@ -108,6 +108,27 @@ const FOCUS_LINK_SEL = '.canvas-text a.internal-link.link-with-icon';
 // pantalla), está seleccionado o abierto como lienzo; en celular, solo seleccionado o abierto. Se oculta con
 // display:none (no solo invisible) para que no gaste memoria gráfica. Casilla "Contenido siempre visible" por frame.
 const frameMembersCache = new Map();
+const frameForcedClosed = new Set(); // frames que el usuario cerró con un clic en su título
+// Clic en el título de un frame abierto y seleccionado: lo cierra (queda solo el título). Un doble clic lo enfoca.
+let frameTitleDown = null, frameTitleTimer = 0;
+window.addEventListener('pointerdown', (e) => {
+  const title = e.target instanceof Element && e.target.closest('.frame-title');
+  const fe = title && title.closest('.canvas-frame');
+  if (!fe || e.button !== 0) { frameTitleDown = null; return; }
+  const id = fe.dataset.frameId;
+  frameTitleDown = { id, x: e.clientX, y: e.clientY, wasOpen: selection.has(`frame:${id}`) && !fe.classList.contains('frame-collapsed') };
+}, true);
+window.addEventListener('pointerup', (e) => {
+  const d = frameTitleDown; frameTitleDown = null;
+  if (!d || !d.wasOpen || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+  clearTimeout(frameTitleTimer);
+  frameTitleTimer = setTimeout(() => {
+    frameForcedClosed.add(d.id);
+    setSelection([]);
+    layoutFrameTitles();
+  }, 300);
+}, true);
+window.addEventListener('dblclick', () => clearTimeout(frameTitleTimer), true);
 function frameContentEl(key) {
   const [type, id] = key.split(':');
   if (type === 'text') return getTextEl(id);
@@ -134,17 +155,33 @@ function updateFrameContentVisibility() {
   const hiddenEls = new Set();
   const vr = viewportArea.getBoundingClientRect();
   const vArea = Math.max(1, vr.width * vr.height);
+  const mode = (getActiveProject() || {}).framesMode || 'auto';
+  const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  // 1) Cuáles quieren verse: el abierto/seleccionado manda; luego los que ocupan buena parte de la pantalla
+  const info = [];
   frames.forEach(f => {
     const fe = getFrameEl(f.id);
     if (!fe) return;
     const r = fe.getBoundingClientRect();
     const iw = Math.max(0, Math.min(r.right, vr.right) - Math.max(r.left, vr.left));
     const ih = Math.max(0, Math.min(r.bottom, vr.bottom) - Math.max(r.top, vr.top));
-    let members = frameMembersCache.get(f.id);
-    const mode = (getActiveProject() || {}).framesMode || 'auto';
-    const picked = selection.has(`frame:${f.id}`) || (members && members.some(k => selection.has(k)));
+    const members = frameMembersCache.get(f.id);
+    const picked = selection.has(`frame:${f.id}`) || !!(members && members.some(k => selection.has(k)));
+    if (picked) frameForcedClosed.delete(f.id);
+    const strong = !!openedFrameId || picked;
     const byRule = f.keepContent || (!IS_COARSE_VIEW && iw * ih >= vArea * 0.25);
-    const focused = !!openedFrameId || picked || mode === 'show' || (mode === 'auto' && byRule);
+    info.push({ f, fe, area: iw * ih, strong, want: strong || (mode === 'show') || (mode === 'auto' && byRule) });
+  });
+  // 2) Un frame que se muestra tapa a los demás que toca: lo de esos no se ve aunque esté en la zona
+  if (mode !== 'show' && !openedFrameId) {
+    const accepted = info.filter(i => i.strong);
+    info.filter(i => !i.strong && i.want).sort((a, b) => b.area - a.area).forEach(i => {
+      if (accepted.some(o => overlap(o.f, i.f))) i.want = false; else accepted.push(i);
+    });
+  }
+  info.forEach(({ f, fe, want }) => {
+    const focused = !openedFrameId && frameForcedClosed.has(f.id) ? false : want;
+    let members = frameMembersCache.get(f.id);
     // Con el contenido oculto el frame se ve solo como su título; un clic en el título lo abre
     fe.classList.toggle('frame-collapsed', !focused);
     if (focused) {
