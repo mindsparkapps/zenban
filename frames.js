@@ -212,7 +212,8 @@ function updateFrameContentVisibility() {
     e.classList.toggle('frame-covered', !!tr && tr.width > 0 && open.some(o => {
       if (o.id === g.id) return false;
       const oe = getFrameEl(o.id), or = oe && oe.getBoundingClientRect();
-      return !!or && cx >= or.left && cx <= or.right && cy >= or.top && cy <= or.bottom;
+      // Basta con que el título toque el frame abierto: queda debajo de él (no se dibuja encima a medias)
+      return !!or && tr.left < or.right && tr.right > or.left && tr.top < or.bottom && tr.bottom > or.top;
     }));
   });
   document.querySelectorAll('.frame-hidden').forEach(el => { if (!hiddenEls.has(el)) el.classList.remove('frame-hidden'); });
