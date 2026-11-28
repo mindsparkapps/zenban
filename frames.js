@@ -650,14 +650,32 @@ selScaleHandle.addEventListener('pointerdown', (e) => {
 
 // Lo que está completamente dentro de un frame (se mueve con él)
 function objectsInsideFrame(f) {
-  const inside = (x, y, w, h) => x >= f.x && y >= f.y && x + w <= f.x + f.w && y + h <= f.y + f.h;
+  const allFrames = getFrames();
+  const rectIn = (g, x, y, w, h) => x >= g.x && y >= g.y && x + w <= g.x + g.w && y + h <= g.y + g.h;
+  // Cuando un frame pasa sobre otro, un objeto de la zona compartida es solo del frame más pequeño que lo contiene
+  // (el de arriba si miden igual), y del frame mayor únicamente si ese frame lo contiene entero (frames anidados).
+  // Así el contenido de un frame no pasa al otro.
+  const ownedBy = (x, y, w, h) => {
+    let owner = null, idx = -1;
+    allFrames.forEach((g, i) => {
+      if (!rectIn(g, x, y, w, h)) return;
+      if (!owner || g.w * g.h < owner.w * owner.h || (g.w * g.h === owner.w * owner.h && i > idx)) { owner = g; idx = i; }
+    });
+    return !owner || owner.id === f.id || rectIn(f, owner.x, owner.y, owner.w, owner.h);
+  };
+  const inside = (x, y, w, h) => rectIn(f, x, y, w, h) && ownedBy(x, y, w, h);
   const keys = [];
   getTexts().forEach(t => {
     const el = getTextEl(t.id);
     if (el && inside(t.x, t.y, el.offsetWidth, el.offsetHeight)) keys.push(`text:${t.id}`);
   });
   getBgImages().forEach(i => { if (inside(i.x, i.y, i.w, i.h)) keys.push(`img:${i.id}`); });
-  getDrawings().forEach(s => { if (s.points.length && s.points.every(([x, y]) => inside(x, y, 0, 0))) keys.push(`stroke:${s.id}`); });
+  getDrawings().forEach(s => {
+    if (!s.points.length || !s.points.every(([x, y]) => rectIn(f, x, y, 0, 0))) return;
+    const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    if (ownedBy(x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0)) keys.push(`stroke:${s.id}`);
+  });
   getFrames().forEach(o => { if (o.id !== f.id && inside(o.x, o.y, o.w, o.h)) keys.push(`frame:${o.id}`); });
   // Tableros: basta con que su centro esté dentro del frame. Exigir el contorno completo dejaba fuera a
   // tableros con columnas largas o un borde que asomaba, y no se movían con el frame.
@@ -665,7 +683,7 @@ function objectsInsideFrame(f) {
     const el = getBoardEl(b.id);
     if (!el) return;
     const cx = b.x + el.offsetWidth * boardScale(b) / 2, cy = b.y + el.offsetHeight * boardScale(b) / 2;
-    if (cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h) keys.push(`board:${b.id}`);
+    if (cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h && ownedBy(cx, cy, 0, 0)) keys.push(`board:${b.id}`);
   });
   return keys;
 }

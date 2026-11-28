@@ -7064,3 +7064,5 @@ body.wz-mode .canvas-text:not(.is-wz-editing) { visibility: hidden; }
 }
 .canvas-frame.frame-collapsed > *:not(.frame-title) { display: none !important; }
 .canvas-frame.frame-collapsed .frame-title { pointer-events: auto; }
+/* El título de un frame cerrado no se pone sobre todo: si otro frame abierto lo tapa, queda debajo de él */
+.canvas-frame.frame-collapsed .frame-title { z-index: auto; }
