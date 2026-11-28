@@ -117,7 +117,7 @@ function frameContentEl(key) {
   return null;
 }
 function frameMemberKeys(f) {
-  return objectsInsideFrame(f).filter(k => !k.startsWith('frame:'));
+  return objectsInsideFrame(f, true).filter(k => !k.startsWith('frame:'));
 }
 const ctxFramesMode = document.getElementById('ctxFramesMode');
 ctxFramesMode.addEventListener('change', () => {
@@ -154,6 +154,14 @@ function updateFrameContentVisibility() {
     }
     if (!members) { members = frameMemberKeys(f); frameMembersCache.set(f.id, members); }
     members.forEach(k => { const el = frameContentEl(k); if (el) hiddenEls.add(el); });
+  });
+  // Un frame cerrado cuyo título queda bajo un frame abierto: su título se oculta (lo tapa el frame de encima)
+  const open = frames.filter(g => { const e = getFrameEl(g.id); return e && !e.classList.contains('frame-collapsed'); });
+  frames.forEach(g => {
+    const e = getFrameEl(g.id);
+    if (!e || !e.classList.contains('frame-collapsed')) { if (e) e.classList.remove('frame-covered'); return; }
+    const cx = g.x + 20, cy = g.y + 10;
+    e.classList.toggle('frame-covered', open.some(o => o.id !== g.id && cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.h));
   });
   document.querySelectorAll('.frame-hidden').forEach(el => { if (!hiddenEls.has(el)) el.classList.remove('frame-hidden'); });
   hiddenEls.forEach(el => el.classList.add('frame-hidden'));
@@ -655,7 +663,7 @@ selScaleHandle.addEventListener('pointerdown', (e) => {
 });
 
 // Lo que está completamente dentro de un frame (se mueve con él)
-function objectsInsideFrame(f) {
+function objectsInsideFrame(f, strict = false) {
   const allFrames = getFrames();
   const rectIn = (g, x, y, w, h) => x >= g.x && y >= g.y && x + w <= g.x + g.w && y + h <= g.y + g.h;
   // Cuando un frame pasa sobre otro, un objeto de la zona compartida es solo del frame más pequeño que lo contiene
@@ -667,7 +675,8 @@ function objectsInsideFrame(f) {
       if (!rectIn(g, x, y, w, h)) return;
       if (!owner || g.w * g.h < owner.w * owner.h || (g.w * g.h === owner.w * owner.h && i > idx)) { owner = g; idx = i; }
     });
-    return !owner || owner.id === f.id || rectIn(f, owner.x, owner.y, owner.w, owner.h);
+    // strict: solo lo que es de este frame (sin lo de frames anidados); si no, también lo de los anidados (para moverlos juntos)
+    return !owner || owner.id === f.id || (!strict && rectIn(f, owner.x, owner.y, owner.w, owner.h));
   };
   // Lo que está oculto dentro de otro frame cerrado le pertenece a ese frame (se anotó cuando se veía): un frame
   // que pasa por encima no se lo lleva ni lo deja a la vista. Los frames cerrados dentro de este sí se mueven con él.
