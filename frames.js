@@ -206,6 +206,7 @@ function updateFrameContentVisibility() {
     if (!e || !e.classList.contains('frame-collapsed')) { if (e) e.classList.remove('frame-covered'); return; }
     // Se mide el título tal como se ve en pantalla (con el zoom lejano es grande y sobresale de su frame)
     const ti = e.querySelector('.frame-title');
+    if (ti) { ti.style.removeProperty('--title-dx'); ti.style.removeProperty('--title-dy'); }
     const tr = ti && ti.getBoundingClientRect();
     const cx = tr ? tr.left + tr.width / 2 : 0, cy = tr ? tr.top + tr.height / 2 : 0;
     e.classList.toggle('frame-covered', !!tr && tr.width > 0 && open.some(o => {
@@ -230,7 +231,8 @@ function layoutFrameTitles() {
     frameLayer.style.setProperty('--inv-zoom', 1 / zoom);
   }
   // Los links a otros proyectos son parte del texto: escalan con el lienzo (su caja y su selección coinciden)
-  const els = Array.from(host.querySelectorAll(FOCUS_HANDLE_SEL));
+  // Los títulos tapados por un frame abierto están ocultos: no se corren ni empujan a los demás
+  const els = Array.from(host.querySelectorAll(FOCUS_HANDLE_SEL)).filter(t => !t.closest('.frame-covered'));
   els.forEach(t => { t.style.removeProperty('--title-dx'); t.style.removeProperty('--title-dy'); });
   if (els.length < 2) return;
   const gap = 6;
