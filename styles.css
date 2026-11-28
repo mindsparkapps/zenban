@@ -6828,7 +6828,10 @@ html .webwin-resize {
   pointer-events: none;
   transform: scale(var(--inv-zoom, 1));
   transform-origin: top center;
+  display: none;
 }
+/* Solo con la hoja seleccionada */
+.canvas-text.is-selected > .page-info { display: block; }
 
 /* Barra de herramientas sobre la hoja */
 .wz-bar {
@@ -7048,3 +7051,6 @@ body.wz-mode .canvas-text:not(.is-wz-editing) { visibility: hidden; }
   pointer-events: none;
 }
 .wz-rtick { display: none; position: absolute; left: 0; right: 0; height: 3px; background: #dc2626; }
+
+/* Contenido de un frame fuera de foco: no se dibuja */
+.frame-hidden { display: none !important; }

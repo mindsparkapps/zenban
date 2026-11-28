@@ -4,7 +4,7 @@
 // Estilo principal: el estilo de un objeto queda como el de los objetos nuevos de ese tipo (en este dispositivo).
 
 const STYLE_KEYS = {
-  frame: ['color', 'fill', 'radius', 'opacity', 'titleBg', 'titleColor', 'titleSize', 'titleFill', 'titleBold', 'titleAlign', 'hideTitle', 'hideTab'],
+  frame: ['color', 'fill', 'radius', 'opacity', 'titleBg', 'titleColor', 'titleSize', 'titleFill', 'titleBold', 'titleAlign', 'hideTitle', 'hideTab', 'keepContent'],
   conn: ['color', 'size', 'opacity', 'both'],
   stroke: ['color', 'size'],
   text: ['color', 'size'],

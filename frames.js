@@ -104,7 +104,52 @@ function applyFrameStyle(el, f) {
 // también entran los links a otros proyectos de los textos, que se ven del mismo tamaño en pantalla.
 const FOCUS_HANDLE_SEL = '.frame-title';
 const FOCUS_LINK_SEL = '.canvas-text a.internal-link.link-with-icon';
+// Contenido de los frames: lo de adentro solo se dibuja cuando el frame está a la vista (ocupa buena parte de la
+// pantalla), está seleccionado o abierto como lienzo; en celular, solo seleccionado o abierto. Se oculta con
+// display:none (no solo invisible) para que no gaste memoria gráfica. Casilla "Contenido siempre visible" por frame.
+const frameMembersCache = new Map();
+function frameContentEl(key) {
+  const [type, id] = key.split(':');
+  if (type === 'text') return getTextEl(id);
+  if (type === 'img') return document.querySelector(`.bg-image[data-image-id="${id}"]`);
+  if (type === 'board') return getBoardEl(id);
+  if (type === 'stroke') return drawLayer.querySelector(`[data-stroke-id="${id}"]`);
+  return null;
+}
+function frameMemberKeys(f) {
+  return objectsInsideFrame(f).filter(k => !k.startsWith('frame:'));
+}
+function updateFrameContentVisibility() {
+  const frames = getFrames();
+  const ids = new Set(frames.map(f => f.id));
+  frameMembersCache.forEach((_, id) => { if (!ids.has(id)) frameMembersCache.delete(id); });
+  const hiddenEls = new Set();
+  const vr = viewportArea.getBoundingClientRect();
+  const vArea = Math.max(1, vr.width * vr.height);
+  frames.forEach(f => {
+    const fe = getFrameEl(f.id);
+    if (!fe) return;
+    const r = fe.getBoundingClientRect();
+    const iw = Math.max(0, Math.min(r.right, vr.right) - Math.max(r.left, vr.left));
+    const ih = Math.max(0, Math.min(r.bottom, vr.bottom) - Math.max(r.top, vr.top));
+    let members = frameMembersCache.get(f.id);
+    const focused = !!openedFrameId || f.keepContent || selection.has(`frame:${f.id}`)
+      || (members && members.some(k => selection.has(k)))
+      || (!IS_COARSE_VIEW && iw * ih >= vArea * 0.25);
+    if (focused) {
+      // Visible: se anota qué hay adentro para poder ocultarlo después sin depender de su tamaño (oculto mide 0)
+      frameMembersCache.set(f.id, frameMemberKeys(f));
+      return;
+    }
+    if (!members) { members = frameMemberKeys(f); frameMembersCache.set(f.id, members); }
+    members.forEach(k => { const el = frameContentEl(k); if (el) hiddenEls.add(el); });
+  });
+  document.querySelectorAll('.frame-hidden').forEach(el => { if (!hiddenEls.has(el)) el.classList.remove('frame-hidden'); });
+  hiddenEls.forEach(el => el.classList.add('frame-hidden'));
+}
+
 function layoutFrameTitles() {
+  updateFrameContentVisibility();
   const host = (typeof zoomCanvas !== 'undefined' && zoomCanvas) || frameLayer;
   const far = typeof zoom === 'number' && zoom > 0 && zoom < 0.3;
   if (typeof zoom === 'number' && zoom > 0) {
@@ -858,6 +903,7 @@ function syncFrameControls(ctx) {
     ctxFrameTitleFill.value = String(f.titleFill ?? 100);
     document.getElementById('ctxFrameTitleBold').classList.toggle('is-active', f.titleBold !== false);
     const hides = frameHides(f);
+    document.getElementById('ctxFrameKeep').checked = !!f.keepContent;
     document.getElementById('ctxFrameHideTitle').classList.toggle('is-active', hides.title);
     document.querySelector('#ctxFrameHideTitle span:last-child').textContent = hides.title ? 'Mostrar título' : 'Ocultar título';
     document.getElementById('ctxFrameHideTab').classList.toggle('is-active', hides.tab);
@@ -931,6 +977,11 @@ function toggleFrameHide(part) {
   renderFrames();
   updateContextBar();
 }
+document.getElementById('ctxFrameKeep').addEventListener('change', (e) => {
+  selectedFrames().forEach(f => { f.keepContent = e.target.checked; });
+  persist();
+  layoutFrameTitles();
+});
 document.getElementById('ctxFrameHideTitle').addEventListener('click', () => toggleFrameHide('title'));
 document.getElementById('ctxFrameHideTab').addEventListener('click', () => toggleFrameHide('tab'));
 
@@ -1201,7 +1252,9 @@ setSelection = function (keys) {
     const keep = f ? new Set(openedContentKeys(f)) : null;
     if (keep) keys = [...keys].filter(k => keep.has(k) || k.startsWith('conn:') || (openedFrameAll.size && !openedFrameAll.has(k)));
   }
-  return baseSetSelectionForOpen.call(this, keys);
+  const res = baseSetSelectionForOpen.call(this, keys);
+  scheduleFrameTitles();
+  return res;
 };
 // Lo que se dibuja, escribe o mueve en este lienzo se reconoce como parte de él
 ['pointerup', 'keyup'].forEach(ev => window.addEventListener(ev, () => {
