@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="styles.css?v=97">
+  <link rel="stylesheet" href="styles.css?v=98">
 </head>
 <body class="theme-dark">
   <!-- Main Application Wrapper -->
@@ -102,6 +102,10 @@
           <label class="ctx-color" title="Color de fondo del lienzo de este proyecto">
             <span>Fondo</span>
             <input type="color" id="ctxCanvasColor" value="#0b0f19">
+          </label>
+          <label class="ctx-color" title="Contenido de los frames de este proyecto: según la regla de cada frame, todos visibles o todos ocultos (solo el título; con clic aparece el frame)">
+            <span>Frames</span>
+            <select id="ctxFramesMode"><option value="auto">Según cada frame</option><option value="show">Todos visibles</option><option value="hide">Todos ocultos</option></select>
           </label>
           <button type="button" class="ctx-btn ctx-btn-glyph" id="ctxCanvasColorReset" title="Volver al fondo predeterminado" aria-label="Fondo predeterminado" hidden><b>↺</b></button>
         </div>
@@ -1108,14 +1112,14 @@
   <script src="sync-drive.js?v=1"></script>
   <script src="sync.js?v=3"></script>
   <script src="appupdate.js?v=2"></script>
-  <script src="app.js?v=183"></script>
+  <script src="app.js?v=184"></script>
   <script src="share.js?v=10"></script>
   <script src="transfer.js?v=8"></script>
   <script src="spaces.js?v=9"></script>
   <script src="capture.js?v=1"></script>
   <script src="archive.js?v=3"></script>
   <script src="translator.js?v=3"></script>
-  <script src="frames.js?v=24"></script>
+  <script src="frames.js?v=26"></script>
   <script src="objstyle.js?v=3"></script>
   <script src="backups.js?v=4"></script>
   <script src="permissions.js?v=6"></script>

@@ -119,7 +119,15 @@ function frameContentEl(key) {
 function frameMemberKeys(f) {
   return objectsInsideFrame(f).filter(k => !k.startsWith('frame:'));
 }
+const ctxFramesMode = document.getElementById('ctxFramesMode');
+ctxFramesMode.addEventListener('change', () => {
+  const p = getActiveProject();
+  if (ctxFramesMode.value === 'auto') delete p.framesMode; else p.framesMode = ctxFramesMode.value;
+  persist();
+  layoutFrameTitles();
+});
 function updateFrameContentVisibility() {
+  ctxFramesMode.value = (getActiveProject() || {}).framesMode || 'auto';
   const frames = getFrames();
   const ids = new Set(frames.map(f => f.id));
   frameMembersCache.forEach((_, id) => { if (!ids.has(id)) frameMembersCache.delete(id); });
@@ -133,9 +141,12 @@ function updateFrameContentVisibility() {
     const iw = Math.max(0, Math.min(r.right, vr.right) - Math.max(r.left, vr.left));
     const ih = Math.max(0, Math.min(r.bottom, vr.bottom) - Math.max(r.top, vr.top));
     let members = frameMembersCache.get(f.id);
-    const focused = !!openedFrameId || f.keepContent || selection.has(`frame:${f.id}`)
-      || (members && members.some(k => selection.has(k)))
-      || (!IS_COARSE_VIEW && iw * ih >= vArea * 0.25);
+    const mode = (getActiveProject() || {}).framesMode || 'auto';
+    const picked = selection.has(`frame:${f.id}`) || (members && members.some(k => selection.has(k)));
+    const byRule = f.keepContent || (!IS_COARSE_VIEW && iw * ih >= vArea * 0.25);
+    const focused = !!openedFrameId || picked || mode === 'show' || (mode === 'auto' && byRule);
+    // Con el contenido oculto el frame se ve solo como su título; un clic en el título lo abre
+    fe.classList.toggle('frame-collapsed', !focused);
     if (focused) {
       // Visible: se anota qué hay adentro para poder ocultarlo después sin depender de su tamaño (oculto mide 0)
       frameMembersCache.set(f.id, frameMemberKeys(f));
@@ -199,6 +210,8 @@ function scheduleFrameTitles() {
   setTimeout(run, 120);
 }
 new MutationObserver((muts) => {
+  // Se redibujó algo: lo que hay dentro de cada frame se vuelve a calcular
+  if (muts.some(m => m.type === 'childList')) frameMembersCache.clear();
   if (muts.some(m => m.type === 'childList' || (m.target.classList && (m.target.classList.contains('canvas-frame') || m.target.classList.contains('board-frame'))))) scheduleFrameTitles();
 }).observe(typeof zoomCanvas !== 'undefined' && zoomCanvas ? zoomCanvas : frameLayer, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
 window.addEventListener('resize', scheduleFrameTitles);

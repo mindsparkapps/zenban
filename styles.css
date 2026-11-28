@@ -7054,3 +7054,13 @@ body.wz-mode .canvas-text:not(.is-wz-editing) { visibility: hidden; }
 
 /* Contenido de un frame fuera de foco: no se dibuja */
 .frame-hidden { display: none !important; }
+/* Frame con el contenido oculto: solo se ve su título (un clic lo abre) */
+.canvas-frame.frame-collapsed {
+  background: transparent !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+.canvas-frame.frame-collapsed > *:not(.frame-title) { display: none !important; }
+.canvas-frame.frame-collapsed .frame-title { pointer-events: auto; }
